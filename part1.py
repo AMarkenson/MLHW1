@@ -3,6 +3,8 @@ import numpy as np
 from collections import Counter
 # Note: please don't add any new package, you should solve this problem using only the packages above.
 # However, importing the Python standard library is allowed: https://docs.python.org/3/library/
+import copy
+
 #-------------------------------------------------------------------------
 '''
     Part 1: Decision Tree (with Discrete Attributes) -- 60 points --
@@ -54,24 +56,12 @@ class Tree(object):
         #########################################
         ## INSERT YOUR CODE HERE
         counts = Counter(Y)
-        print(counts.get(0))
-
-        total = 0
-        for y in Y:
-            total += counts[y]
-
         e = 0
-        for i in Y:
-            if i == 0:
-                continue
+        total = sum(counts.values())
+        for i in counts:
             p = counts.get(i) / total
-            print("prob:", p)
             e -= p * math.log2(p) if p > 0 else 0
-            ##print("prob:", p)
-            ##print("current entropy:", p * math.log2(p) if p > 0 else 0)
-            print("total entropy:", e)
         #########################################
-        print("final entropy:", e)
         return e 
     
     
@@ -140,12 +130,12 @@ class Tree(object):
         #########################################
         ## INSERT YOUR CODE HERE
         best_gain = 0
-        best_attr = 0
-        for i in range(X.shape[0]):
-            gain = Tree.information_gain(Y, X[i])
+        i = 0
+        for x in range(X.shape[0]):
+            gain = Tree.information_gain(Y, X[x])
             if gain > best_gain:
                 best_gain = gain
-                best_attr = i
+                i = x
         #########################################
         return i
 
@@ -173,10 +163,13 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-
-
-
-
+        C = {}
+        unique_values = np.unique(X[i])
+        for v in unique_values:
+            indices = np.where(X[i] == v)[0]
+            Xv = X[:, indices]
+            Yv = Y[indices]
+            C[v] = Node(Xv, Yv)
         #########################################
         return C
 
@@ -195,7 +188,7 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-
+        s = len(np.unique(Y)) == 1
 
 
         
@@ -216,13 +209,12 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
+        s = True
+        for i in range(X.shape[0]):
+            if len(np.unique(X[i])) > 1:
+                s = False
+                break
 
-    
-   
-
-
-
- 
         #########################################
         return s
     
@@ -241,14 +233,15 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-    
-
-
-
- 
+        y = None
+        max_count = 0
+        for label in np.unique(Y):
+            count = np.sum(Y == label)
+            if count > max_count:
+                max_count = count
+                y = label
         #########################################
         return y
-    
     
     
     #--------------------------
@@ -265,12 +258,38 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-    
+        if Tree.stop1(t.Y):
+            t.isleaf = True
+            if t.p is None: t.p = Tree.most_common(t.Y)
+            return
 
-   
+        if Tree.stop2(t.X):
+            t.isleaf = True
+            if t.p is None: t.p = Tree.most_common(t.Y)
+            return
 
+        # Find the best attribute to split on
+        best_attr = Tree.best_attribute(t.X, t.Y)
+        t.i = best_attr
+        t.p = t.Y[best_attr]
+        t.isleaf = False
 
- 
+        C = Tree.split(t.X, t.Y, best_attr)
+        for key, value in C.items():
+            value.p = Tree.most_common(value.Y)
+        D = {}
+        # Split the data into subsets
+        for key, value in C.items():
+            #print("key: " + str(key))
+            #print("p: " + str(value.p))
+            child = Node(X=value.X, Y=value.Y, p=value.p)
+            Tree.build_tree(child)
+            D[key] = child
+        #if ("1500 to 2000" in D):
+            #print("Testing:    " + D["1500 to 2000"].p)
+            #print("leaf: " + str(D["1500 to 2000"].isleaf))
+        t.C = D
+        #print(t.C)
         #########################################
     
     
@@ -290,10 +309,8 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-    
-
-
- 
+        t = Node(X=X, Y=Y)
+        Tree.build_tree(t)
         #########################################
         return t
     
@@ -314,13 +331,57 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
+        '''
+        y = t.p
+        if t.isleaf:
+            #if ("1500 to 2000" in t.C): print("Testing in inference:    " + t.C["1500 to 2000"].p)
+            #print(x[t.i][0])
+            #print(t.p)
+            temp = copy.deepcopy(x)
+            key = None
+            if t.C is not None:
+                for k in t.C.keys():
+                    if k in temp:
+                        key = k
+                        break
+            #print(key)
+            if(key is None): return None
+            if(key in x):
+                #print("test")
+                y = t.C.get(key).p
+                #print(y)
+                return y
+            return y
+        else:
+            for key, child in t.C.items():
+                newT = copy.deepcopy(child)
+                if child.C is not None: newT.C = copy.deepcopy(child.C)
+                newT.i = copy.deepcopy(child.i)
+                #print(newT.C)
+                #print(newT.p)
+                if child.p is not None:
+                    newT.p = copy.deepcopy(child.p)
+                #print(Tree.inference(newT, x))
+                print(child.i)
+                newX = copy.deepcopy(x[child.i])
 
-   
-
-
-
-
- 
+                if(Tree.inference(newT, newX) is not None):
+                    print("newX: " + str(newX))
+                    return Tree.inference(newT, newX)'''
+        y = t.p
+        if t.isleaf:
+            return y
+        remaining = []
+        for row in t.C.keys():
+            if row == x[t.i]:
+                y = t.C[row].p
+                if t.C[row].isleaf:
+                    return y
+                else:
+                    return Tree.inference(t.C[row], x)
+            else:
+                remaining.append(row)
+        print("Remaining: " + str(remaining))
         #########################################
         return y
     
@@ -340,10 +401,10 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
+        Y = np.empty(X.shape[1], dtype=object)
 
-
-
-
+        for i in range(X.shape[1]):
+            Y[i] = Tree.inference(t, X[:, i])
 
         #########################################
         return Y
@@ -370,10 +431,9 @@ class Tree(object):
         '''
         #########################################
         ## INSERT YOUR CODE HERE
-
-
-
- 
+        data = np.loadtxt(filename, delimiter=',', dtype=str, skiprows=1)
+        X = data[:, 1:].T
+        Y = data[:, 0]
         #########################################
         return X,Y
 
